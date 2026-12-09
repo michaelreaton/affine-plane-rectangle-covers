@@ -92,7 +92,7 @@ def solve_lp(S, tl=3000.):
                     yield from go(i, remaining - w, sq + w * w, items + [sub])
         return go(0, e, 0, [])
 
-    base_rows = 2 * N + 2  # + K row, ncap row, cost row
+    base_rows = 2 * N + 3  # rows 2N, 2N+1, 2N+2 = K row, ncap row, cost row
     slots = {}
     vals = []
     for side in range(2):
@@ -130,9 +130,11 @@ def solve_lp(S, tl=3000.):
         H.addCol(-float(RC.score(e, sq)), 0, hi.kHighsInf, len(nz), np.array(nz, dtype=np.int32),
                  np.array(c, dtype=float))
     H.run()
+    if H.getModelStatus() != hi.HighsModelStatus.kOptimal:
+        raise SystemExit(f'LP not optimal: {H.getModelStatus()} (no certificate from duals)')
     val = -H.getInfo().objective_function_value
     du = -np.array(H.getSolution().row_dual)
-    print('LP', H.getModelStatus(), val, flush=True)
+    print('LP optimal', val, flush=True)
     # my side 0 = rows = Lean true; my side 1 = cols = Lean false
     cert = {
         'base': {False: du[N], True: du[0]},
@@ -157,15 +159,14 @@ class Checker:
         if r <= 1:
             return 0
         S = self.S
-        best = None
+        best = 100000          # Lean: foldr min 100000
         for sub in itertools.product(*(range(v + 1) for v in cfg)):
             if sum(sub) != r + 1:
                 continue
             if sum(x * S.width(not side, k) for k, x in enumerate(sub)) > S.WCAP:
                 continue
-            v = self.signed(side, sub)
-            best = v if best is None else min(best, v)
-        return 100000 if best is None else best
+            best = min(best, self.signed(side, sub))
+        return best
 
     def profiles(self, side):
         S = self.S

@@ -31,7 +31,8 @@ def score(e, sq):
 
 
 def emax_dp(Xmax, need, n=25):
-    """Largest e a single vertex can have: max sum_p score(e_p, e_p^2) with sum e_p <= Xmax, n vertices,
+    """Floating-point DP (exploration only; the Lean files use the linear bound in METHOD.md).
+    Largest e a single vertex can have: max sum_p score(e_p, e_p^2) with sum e_p <= Xmax, n vertices,
     one vertex >= E. Returns the largest E for which that max is >= need (others contradict the frame)."""
     s = [float(score(e, e * e)) for e in range(Xmax + 1)]
     # best[j][x] = max over j vertices with total <= x

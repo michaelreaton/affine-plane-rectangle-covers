@@ -10,10 +10,11 @@ Suppose 13 maximal all-zero rectangles of area ≤ 44, exactly four of area 44, 
 2. **Per-row upper bound.** Fitting each transformed row of S by a scalar gives residual at most
    g(e,q) = (13440000q − 168000e²)/(2000(8400 + 840e + 1600q + e²)), where e is the row's total excess and q the sum of squared
    entry excesses (`row_error_bound`).
-3. **Area budget.** 4·44 + 9·42 = 554 against 500 zeros gives total excess ≤ 54; with g(e,e²) ≤ 0.806e this forces e ≤ 8 per
+3. **Area budget.** 4·44 + 9·42 = 554 against 500 zeros gives total excess ≤ 54; with g(e,e²) ≤ 0.806e for all e and the
+   sharper 1000·g(e,e²) ≤ 39999 − 806(54 − e) for e ≥ 9, this forces e ≤ 8 per
    row and limits the shapes to 4×11, 6×7, 4×10, 5×8, 3×13 (and transposes), with deficits from 42 on the nine smaller slots
    summing to ≤ 4. These follow from common-zero bounds of one, two and three points, without maximality.
-4. **Charge certificate.** Each cell covered more than once is charged an integer weight depending on the shapes of the
+4. **Charge certificate.** Each cell covered at least three times is charged an integer weight depending on the shapes of the
    rectangles covering it; charges cancel between rows and columns. A rational certificate bounds the sum of both residual
    upper bounds by 71.76 < 80: contradiction. Every local inequality is checked in the Lean kernel (`local_bound`,
    `cancel_credits`), split by leading shape and axis to keep peak memory down.
@@ -41,8 +42,13 @@ Only the constants change:
   kernel re-checks every profile inequality (`profilesCheck`), the per-slot payments (`paymentsCheck`) and the final
   sum (`finalBudget`).
 
-| a | X ≤ | E | LP value | certificate | Lean theorem |
+| a | X ≤ | E | LP value | certificate in the Lean file | Lean theorem |
 |---|---|---|---|---|---|
-| 3 | 52 | 6 | 67.57 | 67.664 < 80 | `AG25.Capped3` |
-| 4 | 54 | 8 | 71.56 | 71.76 < 80 | L-meta-171528 |
-| 5 | 56 | 11 | 74.62 | 74.766 < 80 | `AG25.Capped5` |
+| 3 | 52 | 6 | 66.988 | 67.664 < 80 (`certs/a3.json`) | `AG25.Capped3` |
+| 4 | 54 | 8 | 71.562 | 71.760 < 80 (accepted file) | L-meta-171528 |
+| 5 | 56 | 11 | 74.622 | 74.766 < 80 (`certs/a5.json`) | `AG25.Capped5` |
+
+The committed certificates were produced by an earlier version of `certgen.py` in which the first heavy-cell row
+shared an LP row with the deficit budget. They are valid (the exact checker and the Lean kernel accept them), only not
+optimal. The corrected generator gives 67.069 (a = 3), 71.689 (a = 4; `certs/a4.json` = 71.883 is from the earlier version)
+and 74.741 (a = 5). Each further value of a needs its own LP to come out below 80; that is not automatic.

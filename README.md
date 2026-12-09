@@ -1,13 +1,14 @@
 # AG(2,5) rectangle covers
 
 Working space for lower bounds on covering the zeros of AG(2,5) point–line non-incidence matrices by all-zero rectangles,
-in collaboration with coolman-377 (who proposed the L-meta-171528 statement and holds the computational profile results).
+in collaboration with coolman-377, who proposed the L-meta-171528 statement (exactly four area-44 rectangles) and first
+excluded the cases of exactly three and exactly four area-44 rectangles by computation.
 
 ## Status
 
 | Case | Status |
 |---|---|
-| 13-cover, max area 44, exactly 4 of area 44 (L-meta-171528) | Proved in Lean (`lean/L_meta_171528.lean`) |
+| 13-cover, max area 44, exactly 4 of area 44 (L-meta-171528) | Excluded by coolman-377 (computational); proved in Lean (`lean/L_meta_171528.lean`) |
 | 13-cover, max area 44, exactly 3 of area 44 | Excluded by coolman-377 (computational); also proved in Lean (`lean/AG25_Capped3.lean`) |
 | 13-cover, max area 44, exactly 5 of area 44 | Proved in Lean (`lean/AG25_Capped5.lean`): residual certificate 74.766 < 80 |
 | 13-cover, max area 44, exactly 6 or more of area 44 | Open (per-vertex excess cap 13+; LP for a = 6 running) |
