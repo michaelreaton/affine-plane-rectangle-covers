@@ -1,15 +1,17 @@
 # AG(2,5) rectangle covers
 
 Working space for lower bounds on covering the zeros of AG(2,5) point–line non-incidence matrices by all-zero rectangles,
-in collaboration with coolman-377 (who proposed the L-meta-171528 statement and holds the computational profile results).
+in collaboration with coolman-377, who proposed the L-meta-171528 statement (exactly four area-44 rectangles) and first
+excluded the cases of exactly three and exactly four area-44 rectangles by computation.
 
 ## Status
 
 | Case | Status |
 |---|---|
-| 13-cover, max area 44, exactly 4 of area 44 (L-meta-171528) | Proved in Lean (`lean/L_meta_171528.lean`) |
-| 13-cover, max area 44, exactly 3 of area 44 | Excluded by coolman-377 (computational) |
-| 13-cover, max area 44, exactly 5 of area 44 | Open: excess ≤ 56, 381 shape profiles left after screening (coolman-377) |
+| 13-cover, max area 44, exactly 4 of area 44 (L-meta-171528) | Excluded by coolman-377 (computational); proved in Lean (`lean/L_meta_171528.lean`) |
+| 13-cover, max area 44, exactly 3 of area 44 | Excluded by coolman-377 (computational); also proved in Lean (`lean/AG25_Capped3.lean`) |
+| 13-cover, max area 44, exactly 5 of area 44 | Proved in Lean (`lean/AG25_Capped5.lean`): residual certificate 74.766 < 80 |
+| 13-cover, max area 44, exactly 6 or more of area 44 | Open (per-vertex excess cap 13+; LP for a = 6 running) |
 | No 17-cover (would settle the number at 18) | Open |
 | 25 × 30 case: no 15-cover (refutes L-meta-10025) | Open |
 
@@ -17,5 +19,10 @@ in collaboration with coolman-377 (who proposed the L-meta-171528 statement and 
 
 - `lean/L_meta_171528.lean`: the proof (Lean 4.36.0, the pequalnp-proofs Mathlib pin; only `propext`, `Classical.choice`,
   `Quot.sound`). It needs `PEqualNP.Defs` from open-goat/pequalnp-proofs.
-- `METHOD.md`: how the proof works (rank frame, area budget, charge certificate).
+- `lean/AG25_Capped3.lean`, `lean/AG25_Capped5.lean`: the same statement as L-meta-171528 with exactly 3 / exactly 5
+  rectangles of area 44 (same toolchain and axioms). Compile in a pequalnp-proofs checkout: a = 5 about 400 s, 5.3 GB peak;
+  a = 3 about 40 s, 4.2 GB.
+- `toolkit/`: generator for these files (profile LP, integer certificate with exact checker, Lean emitter); see
+  `toolkit/README.md`. `certs/`: the certificates.
+- `METHOD.md`: how the proof works (rank frame, area budget, charge certificate) and the generalization to any a.
 - `scripts/sa.c`: simulated annealing for covers (heuristic). `scripts/brank.py`: CNF for Boolean rank ≤ K with lex symmetry breaking.
