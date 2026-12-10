@@ -157,7 +157,7 @@ def sub(s, old, new, count=1):
     return s.replace(old, new)
 
 
-def emit(cert, src, ns, leaf_frac=0.01, narrow=True):
+def emit(cert, src, ns, leaf_frac=0.01, narrow=True, pairs=False):
     A, E, X, CB = cert['a'], cert['emax'], cert['Xmax'], cert['CB']
     sh = [tuple(x) for x in cert['shapes']]
     n = len(sh)
@@ -214,6 +214,24 @@ def emit(cert, src, ns, leaf_frac=0.01, narrow=True):
     s = sub(s, 'if 20 ≤ s ∧ tally isAnchor p ≤ 4 ∧ tally cost p ≤ 4 then',
             f'if 20 ≤ s ∧ tally isAnchor p ≤ {A} ∧ tally cost p ≤ {CB} then')
     s = split_checks(s, sh, n, W, A, CB, E, leaf_frac)
+    if pairs:
+        s = sub(s, f"""def minCharge (side : Bool) (p : List ℕ) (r : ℕ) : ℤ :=
+  if r ≤ 1 then 0 else
+    ((p.sublists.filter (fun q => decide (q.length = r+1 ∧ widths (!side) q ≤ {W}))).map
+      (signedCharge side)).foldr min 100000""", f"""def chargePairs (side : Bool) (p : List ℕ) : List (ℕ × ℤ) :=
+  (p.sublists.filter (fun q => decide (widths (!side) q ≤ {W}))).map
+    (fun q => (q.length, signedCharge side q))
+
+def minCharge (side : Bool) (p : List ℕ) (r : ℕ) : ℤ :=
+  if r ≤ 1 then 0 else
+    (((chargePairs side p).filter (fun x => x.1 == r+1)).map Prod.snd).foldr min 100000""")
+        s = sub(s, """  rw [minCharge, ite_eq_right (by omega)]
+  apply foldr_min_mem
+  exact List.mem_map.mpr ⟨q, List.mem_filter.mpr ⟨List.mem_sublists.mpr hsub, by simp [hl, hw]⟩, rfl⟩""",
+"""  rw [minCharge, ite_eq_right (by omega)]
+  apply foldr_min_mem
+  refine List.mem_map.mpr ⟨(q.length, signedCharge side q), List.mem_filter.mpr ⟨?_, by simp [hl]⟩, rfl⟩
+  exact List.mem_map.mpr ⟨q, List.mem_filter.mpr ⟨List.mem_sublists.mpr hsub, by simp [hw]⟩, rfl⟩""")
     s = sub(s, 'theorem paymentsCheck : ∀ k : Fin 10,\n    payment false k.val * (width true k.val : ℤ) +\n      payment true k.val * (width false k.val : ℤ) ≤\n      slotBudget + anchorBudget * (isAnchor k.val : ℤ) := by decide +kernel',
             f'theorem paymentsCheck : ∀ k : Fin {n},\n    payment false k.val * (width true k.val : ℤ) +\n      payment true k.val * (width false k.val : ℤ) ≤\n      slotBudget + anchorBudget * (isAnchor k.val : ℤ) + costBudget * (cost k.val : ℤ) := by decide +kernel\n\ntheorem costBudget_nonneg : 0 ≤ costBudget := by decide +kernel')
     s = sub(s, 'theorem finalBudget : 25 * (base false + base true) + 13 * slotBudget +\n    4 * anchorBudget < (80000 : ℤ) := by decide +kernel',
@@ -269,7 +287,8 @@ if __name__ == '__main__':
     ap.add_argument('--ns', default='AG25.Capped13')
     ap.add_argument('--leaf', type=float, default=0.01)
     ap.add_argument('--full-mathlib', action='store_true')
+    ap.add_argument('--pairs', action='store_true', help='precompute (size, charge) pairs once per profile')
     a = ap.parse_args()
     cert = json.load(open(a.cert))
-    open(a.out, 'w').write(emit(cert, open(a.template).read(), a.ns, a.leaf, not a.full_mathlib))
+    open(a.out, 'w').write(emit(cert, open(a.template).read(), a.ns, a.leaf, not a.full_mathlib, a.pairs))
     print('wrote', a.out)

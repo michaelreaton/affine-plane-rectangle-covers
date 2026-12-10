@@ -145,11 +145,35 @@ def solve_lp(S, tl=3000.):
     return cert
 
 
+
+def submultisets(cfg, widths, maxsize, maxwidth, minsize=3):
+    """All sub-count-vectors sub <= cfg with minsize <= sum(sub) <= maxsize and sum(sub*widths) <= maxwidth,
+    by pruned DFS (same set as filtering itertools.product)."""
+    n = len(cfg)
+    out = []
+    cur = [0] * n
+
+    def go(k, size, w):
+        if k == n:
+            if size >= minsize:
+                out.append(tuple(cur))
+            return
+        v = 0
+        while v <= cfg[k] and size + v <= maxsize and w + v * widths[k] <= maxwidth:
+            cur[k] = v
+            go(k + 1, size + v, w + v * widths[k])
+            v += 1
+        cur[k] = 0
+    go(0, 0, 0)
+    return out
+
+
 class Checker:
     """Exact integer check in Lean semantics. Returns needed base per side given payments+charges."""
 
     def __init__(self, S, pay, charge):
         self.S, self.pay, self.charge = S, pay, charge
+        self._subs = {}
 
     def signed(self, side, q):
         v = self.charge.get(q, 0)
@@ -158,13 +182,16 @@ class Checker:
     def min_charge(self, side, cfg, r):
         if r <= 1:
             return 0
-        S = self.S
+        key = (side, cfg)
+        if key not in self._subs:
+            S = self.S
+            ws = [S.width(not side, k) for k in range(S.n)]
+            by = {}
+            for sub in submultisets(cfg, ws, S.emax + 1, S.WCAP):
+                by.setdefault(sum(sub), []).append(sub)
+            self._subs = {key: by}          # one profile at a time
         best = 100000          # Lean: foldr min 100000
-        for sub in itertools.product(*(range(v + 1) for v in cfg)):
-            if sum(sub) != r + 1:
-                continue
-            if sum(x * S.width(not side, k) for k, x in enumerate(sub)) > S.WCAP:
-                continue
+        for sub in self._subs[key].get(r + 1, ()):
             best = min(best, self.signed(side, sub))
         return best
 
@@ -251,17 +278,122 @@ def verify(S, ic):
     return fin
 
 
+
+def solve_lp_cg(S, tol=1e-7, max_iter=200, verbose=True, elastic=False):
+    """Same LP as solve_lp, by column generation: heavy-cell patterns are priced, not enumerated.
+    For fixed duals the worst pattern of a (profile, partition) picks, per part r >= 2, the admissible
+    sub-multiset of size r+1 with the smallest dual charge, so pricing is exact."""
+    M = S.M
+    n = S.n
+    N = n + 1
+    prof = [M.profiles(0), M.profiles(1)]
+    subs = {}   # (side, cfg) -> {size: [sub,...]}
+    for side in range(2):
+        for cfg, e in prof[side]:
+            d = {}
+            ws = [M.width(i, 1 - side) for i in range(n)]
+            for sub in submultisets(cfg, ws, e + 1, 20 + M.emax):
+                d.setdefault(sum(sub), []).append(sub)
+            subs[side, cfg] = d
+    parts = {e: list(partitions(e)) for e in range(M.emax + 1)}
+    pool = set()
+    for side in range(2):
+        for cfg, e in prof[side]:
+            pool.add((side, cfg, e, e, ()))      # all cells excess 1
+    if verbose:
+        print('profiles', [len(p) for p in prof], flush=True)
+    for it in range(max_iter):
+        sigs = {}
+        for col in pool:
+            for h in col[4]:
+                sigs.setdefault(h, len(sigs))
+        base_rows = 2 * N + 3
+        nrows = base_rows + len(sigs)
+        lo = np.zeros(nrows); up = np.zeros(nrows)
+        lo[0] = up[0] = 25; lo[N] = up[N] = 25
+        lo[2 * N] = up[2 * N] = S.K
+        lo[2 * N + 1] = up[2 * N + 1] = S.a
+        lo[2 * N + 2] = -hi.kHighsInf; up[2 * N + 2] = S.CB
+        H = hi.Highs()
+        H.setOptionValue('output_flag', False)
+        H.setOptionValue('threads', RC.THREADS)
+        H.addRows(nrows, lo, up, 0, np.zeros(nrows + 1, dtype=np.int32), np.array([], dtype=np.int32),
+                  np.array([], dtype=float))
+        for i in range(n):
+            nz = [i + 1, N + i + 1, 2 * N, 2 * N + 1, 2 * N + 2]
+            c = [-M.members(i, 0), -M.members(i, 1), 1, S.isA[i], S.cost[i]]
+            H.addCol(0, 0, hi.kHighsInf, len(nz), np.array(nz, dtype=np.int32), np.array(c, dtype=float))
+        for side, cfg, e, sq, hh in pool:
+            nz = [side * N]; c = [1.0]
+            for i, v in enumerate(cfg):
+                if v:
+                    nz.append(side * N + i + 1); c.append(v)
+            for h, k in Counter(hh).items():
+                nz.append(base_rows + sigs[h]); c.append(k if side else -k)
+            H.addCol(-float(RC.score(e, sq)), 0, hi.kHighsInf, len(nz), np.array(nz, dtype=np.int32),
+                     np.array(c, dtype=float))
+        if elastic:
+            # slack on both count rows with a large penalty: makes an infeasible system feasible; the
+            # integer certificate is recomputed and checked exactly, so this only steers the duals
+            for r0 in range(2 * N + 2):
+                for sg in (1.0, -1.0):
+                    H.addCol(1000.0, 0, hi.kHighsInf, 1, np.array([r0], dtype=np.int32), np.array([sg]))
+        H.run()
+        if H.getModelStatus() != hi.HighsModelStatus.kOptimal:
+            raise SystemExit(f'LP not optimal: {H.getModelStatus()}')
+        val = -H.getInfo().objective_function_value
+        d = -np.array(H.getSolution().row_dual)
+        dch = {h: d[base_rows + j] for h, j in sigs.items()}
+        added = 0
+        worst = 0.0
+        for side in range(2):
+            sg = 1 if side else -1
+            for cfg, e in prof[side]:
+                lhs0 = d[side * N] + sum(v * d[side * N + 1 + i] for i, v in enumerate(cfg) if v)
+                sd = subs[side, cfg]
+                best = {}
+                for m, lst in sd.items():
+                    best[m - 1] = min(((sg * dch.get(s, 0.0), s) for s in lst), key=lambda t: t[0])
+                bestcol = None
+                for qs in parts[e]:
+                    if any(r >= 2 and r not in best for r in qs):
+                        continue
+                    sq = sum(r * r for r in qs)
+                    lhs = lhs0 + sum(best[r][0] for r in qs if r >= 2)
+                    viol = float(RC.score(e, sq)) - lhs
+                    if viol > tol and (bestcol is None or viol > bestcol[0]):
+                        hh = tuple(sorted(best[r][1] for r in qs if r >= 2))
+                        if (side, cfg, e, sq, hh) not in pool:
+                            bestcol = (viol, (side, cfg, e, sq, hh))
+                if bestcol and bestcol[1] not in pool:
+                    pool.add(bestcol[1]); added += 1
+                    worst = max(worst, bestcol[0])
+        if verbose:
+            print(f'iter {it}: LP {val:.5f} columns {len(pool)} signatures {len(sigs)} added {added} max viol {worst:.2e}',
+                  flush=True)
+        if added == 0:
+            break
+    return {
+        'base': {False: d[N], True: d[0]},
+        'pay': {False: [d[N + 1 + i] for i in range(n)], True: [d[1 + i] for i in range(n)]},
+        'charge': {h: -v for h, v in dch.items()},
+        'lp': val,
+    }
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('a', type=int)
     ap.add_argument('--emax', type=int, default=None)
     ap.add_argument('--out', default=None)
+    ap.add_argument('--cg', action='store_true', help='column generation (needed for a >= 6)')
+    ap.add_argument('--elastic', action='store_true', help='penalised slack on count rows (infeasible LPs)')
     args = ap.parse_args()
     check_score_formula()
     S = Spec(args.a, args.emax)
     print('a', S.a, 'emax', S.emax, 'Xmax', S.Xmax, 'CB', S.CB, 'shapes', S.sh, flush=True)
     t = time.time()
-    cert = solve_lp(S)
+    cert = solve_lp_cg(S, elastic=args.elastic) if args.cg else solve_lp(S)
     print('lp time', time.time() - t, flush=True)
     for scale in (1000,):
         ic = integerize(S, cert, scale)
@@ -278,3 +410,4 @@ if __name__ == '__main__':
                            'charge': [[list(h), v] for h, v in sorted(ic['charge'].items())],
                            'final': fin, 'lp': cert['lp']}, open(args.out, 'w'))
             break
+
