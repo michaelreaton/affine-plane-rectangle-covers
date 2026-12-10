@@ -27,8 +27,8 @@ excluded the cases of exactly three and exactly four area-44 rectangles by compu
 - `lean/AG25_Capped{0,1,2,6}.lean`, `lean/AG25_Tier{7..13}.lean`: the remaining counts a (same statement with
   `≠ a`, same toolchain and axioms). `lean/AG25_CappedAll.lean`: the combined theorem, over all 13-covers with every area
   ≤ 44 (the count of area-44 rectangles is at most 13, and each value has its own file). Build everything with
-  `toolkit/build_lean.py`, which compiles the modules as parallel processes (64 cores: about 35 min wall, dominated by
-  a = 6 at about 30 min; a = 13 alone about 18 min).
+  `toolkit/build_lean.py`, which compiles the modules as parallel processes (28 parallel jobs: about 30 min wall,
+  dominated by the single-file a = 6 proof at about 28 min; the largest a = 13 modules peak at about 11 GB each).
 - `toolkit/`: generator for these files (profile LP, integer certificate with exact checker, Lean emitter); see
   `toolkit/README.md`. `certs/`: the certificates.
 - `METHOD.md`: how the proof works (rank frame, area budget, charge certificate) and the generalization to any a.
