@@ -14,7 +14,7 @@ excluded the cases of exactly three and exactly four area-44 rectangles by compu
 | 13-cover, max area 44, exactly 0, 1 or 2 of area 44 | Proved in Lean (`lean/AG25_Capped{0,1,2}.lean`): area budget (a = 0, 1), infeasible profile LP (a = 2) |
 | 13-cover, max area 44, exactly 6 to 13 of area 44 | Proved in Lean (`lean/AG25_Capped6.lean`, `lean/AG25_Tier{7..13}.lean`): certificates 76.226 (a = 6) down to 72.794 (a = 13), all < 80 |
 | **13-cover, max area 44, any number of area 44 (the whole area-capped case, asked by coolman-377)** | **Proved in Lean: `AG25.CappedAll` (`lean/AG25_CappedAll.lean`) combines a = 0..13** |
-| 13-cover with no area cap (one-tight branch of the affine 17-cover) | Open: the charge certificate does not extend (one area-≥45 rectangle: LP below 80 only for a ≤ 2); see `uncapped/README.md` |
+| 13-cover with no area cap (one-tight branch of the affine 17-cover) | Open: the profile LPs tried do not close it (one area-≥45 rectangle: below 80 only for a ≤ 2 among completed runs); see `uncapped/README.md` |
 | No 17-cover (would settle the number at 18) | Open |
 | 25 × 30 case: no 15-cover (refutes L-meta-10025) | Open |
 

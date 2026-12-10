@@ -1,7 +1,12 @@
-"""UNCAPPED variant (b rectangles of area >= 45). Derived from certfast.py.
+"""UNCAPPED exploration: the profile LP of toolkit/certfast.py with b rectangles of area >= 45 (a big-count row,
+cost 50 - area for big shapes). Prints the LP value only (exploration; no certificate is produced for the uncapped
+case, and nothing here is checked by certgen.verify or Lean). `--integerize` runs the rounding of certfast.py, which
+needs at least one ordinary shape (a + b < 13). The default per-vertex excess cap comes from a floating-point
+dynamic program (rescert.emax_dp), so the LP values are exploratory.
 
-Fast column generation + fast exact integer check for the capped certificates (same LP as
-certgen.solve_lp_cg, same Lean semantics as certgen.Checker).
+  python certu.py A B [--big 7x7 | --big 5x10,10x5] [--score2]
+
+Notes inherited from certfast.py:
 
 What makes it fast:
   * one HiGHS model for the whole run; new signature rows and new columns are appended, so every
@@ -13,10 +18,6 @@ What makes it fast:
   * partitions of each excess e are a fixed matrix, so pricing and the integer check are matrix
     products per excess group;
   * pricing adds up to TOPK violated columns per profile per round.
-The exact check here is integer arithmetic; certgen.verify (the original pure-Python checker) is still
-run on the result as an independent second check.
-
-  python certfast.py A [--emax E] [--elastic] [--topk K] --out certs/aA.json
 """
 import argparse, json, os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "toolkit"))
@@ -240,6 +241,8 @@ def needed_base_fast(S, side_lean, pay, charge, tab):
 
 
 def integerize_fast(S, cert, scale, tab):
+    if not any(not A and not B for A, B in zip(S.isA, S.isB)) or not any(S.isB):
+        raise SystemExit('integerize needs at least one ordinary and one big shape')
     pay = {s: [round(x * scale) for x in cert['pay'][s]] for s in (False, True)}
     charge = {h: round(v * scale) for h, v in cert['charge'].items()}
     charge = {h: v for h, v in charge.items() if v != 0}
@@ -476,7 +479,8 @@ if __name__ == '__main__':
     ap.add_argument('--out', default=None)
     ap.add_argument('--elastic', action='store_true')
     ap.add_argument('--topk', type=int, default=4)
-    ap.add_argument('--lp-only', action='store_true')
+    ap.add_argument('--lp-only', action='store_true', help='(default) kept for compatibility')
+    ap.add_argument('--integerize', action='store_true', help='also round to an integer certificate (needs a + b < 13)')
     ap.add_argument('--score2', action='store_true')
     ap.add_argument('--big', default=None, help='restrict big shapes, e.g. 5x10,10x5')
     args = ap.parse_args()
@@ -489,7 +493,7 @@ if __name__ == '__main__':
     t = time.time()
     cert, tab = solve_lp_cg_fast(S, elastic=args.elastic, topk=args.topk)
     print('LPVALUE %.5f lp time %.1f' % (cert['lp'], time.time() - t), flush=True)
-    if args.lp_only:
+    if not args.integerize:
         raise SystemExit(0)
     t = time.time()
     ic = integerize_fast(S, cert, 1000, tab)

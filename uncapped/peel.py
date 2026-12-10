@@ -20,6 +20,8 @@ ap.add_argument('--orbit', type=int, default=0)
 ap.add_argument('--w', type=float, default=1.0, help='weight of the vertices inside B')
 ap.add_argument('--keepM', action='store_true', help='rows of M itself, rank-12 subspace of S - B (threshold 90)')
 a = ap.parse_args()
+if a.keepM and a.w != 1.0:
+    ap.error('--keepM uses the unweighted threshold 90; it cannot be combined with --w')
 shape = tuple(int(t) for t in a.shape.split('x'))
 I = core.Instance((0, 1, 2, 3, 4)); pc = lambda v: bin(v).count('1')
 dirof = [core.LINES[j][0] for j in I.colids]
