@@ -9,7 +9,7 @@ open-goat/pequalnp-proofs checkout; see the main README). Layout under BUILD_DIR
                       K modules holding the leaf `decide +kernel` checks (round-robin) and a final module;
   AG25All/Main.lean   the combined theorem (also committed as lean/AG25_CappedAll.lean).
 Splitting only moves declarations between files: the statements are copied verbatim, and `#print axioms` in
-AG25All/Main covers everything it imports. `lean -j` does not parallelise these kernel checks; separate
+AG25All/Main reports the axioms of `AG25.CappedAll` and of everything it depends on, across all imported modules. `lean -j` does not parallelise these kernel checks; separate
 processes do.
 """
 import argparse, os, re, shutil, subprocess, sys, time
@@ -78,6 +78,8 @@ def main():
     ap.add_argument('--lean', default=shutil.which('lean') or 'lean')
     ap.add_argument('--emit-only', action='store_true', help='write the modules, do not compile')
     a = ap.parse_args()
+    if a.jobs < 1 or a.chunks < 1:
+        ap.error('--jobs and --chunks must be positive')
     root = os.path.abspath(a.build_dir)
     files = {}
     names = {}
@@ -110,7 +112,7 @@ def main():
     if a.emit_only:
         return
     env = dict(os.environ)
-    env['LEAN_PATH'] = ':'.join(filter(None, [env.get('LEAN_PATH'), root]))
+    env['LEAN_PATH'] = ':'.join(filter(None, [root, env.get('LEAN_PATH')]))
     # longest-known jobs first among the ready ones: the a = 6 single file and the tier Defs
     prio = lambda m: (0 if m in ('AG25All/A6', 'AG25All/A5') else 1, m)
     done, running, failed = set(), {}, []

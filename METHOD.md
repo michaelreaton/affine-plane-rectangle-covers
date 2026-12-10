@@ -56,14 +56,17 @@ Only the constants change:
 | 12 | 70 | 25 | 73.699 | 73.842 < 80 (`certs/a12.json`) | `AG25.Tier12` |
 | 13 | 72 | 27 | 72.701 | 72.794 < 80 (`certs/a13.json`) | `AG25.Tier13` |
 
-The committed certificates were produced by an earlier version of `certgen.py` in which the first heavy-cell row
-shared an LP row with the deficit budget. They are valid (the exact checker and the Lean kernel accept them), only not
-optimal. The corrected generator gives 67.069 (a = 3), 71.689 (a = 4; `certs/a4.json` = 71.883 is from the earlier version)
-and 74.741 (a = 5). Each further value of a needs its own LP to come out below 80; that is not automatic.
+The LP values in the table are from the current generators (`certgen.py` for a ≤ 6, `certfast.py` for a ≥ 7). The
+committed certificates for a = 3, 4, 5 were produced by an earlier version of `certgen.py` in which the first heavy-cell
+row shared an LP row with the deficit budget; their JSON `lp` fields (67.569, 71.758, 74.622) record that version's LP.
+They are valid (the exact checker and the Lean kernel accept them), only not optimal. The corrected generator gives
+certificates 67.069 (a = 3), 71.689 (a = 4) and 74.741 (a = 5). The certificates for a = 2 and a = 6..13 come from the
+current generators. Each value of a needs its own LP to come out below 80; that is not automatic.
 
 The small counts need no charges. For a = 0 and a = 1 the area budget alone (13 slots of at most 42, except a of 44:
 546 and 548 against 500 zeros) leaves total excess below the 50 the frame forces (`AG25.Capped0`, `AG25.Capped1`).
-For a = 2 the profile constraints are infeasible; the elastic LP gives a certificate with final value −31.679 < 80
+For a = 2 the profile constraints are infeasible; the elastic LP (penalised slack on the count rows) gives a certificate
+with nonzero heavy-cell charges (six signatures) and final value −31.679 < 80
 (`certs/a2.json`, `AG25.Capped2`).
 
 ## All counts at once (`AG25.CappedAll`)

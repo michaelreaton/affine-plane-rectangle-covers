@@ -175,7 +175,7 @@ def needed_base_fast(S, side_lean, pay, charge, tab):
     sgn = 1 if side_lean else -1
     vals = np.array([sgn * charge[h] for h in keys], dtype=np.float64)
     mc, _ = min_charge_table(sd, Q, vals, 100000)
-    mc = mc.astype(np.int64)
+    mc = np.minimum(mc, 100000).astype(np.int64)      # Lean's minCharge folds min from 100000
     Ppay = sd.cfg @ np.array(pay[side_lean], dtype=np.int64)
     need = -10 ** 18
     nchecks = 0
